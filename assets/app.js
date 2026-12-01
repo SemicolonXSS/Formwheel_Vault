@@ -68,7 +68,17 @@ function defaultVault(){
 function loadVault(){
   try{
     const saved=JSON.parse(localStorage.getItem(SAVE_KEY));
-    return {...defaultVault(),...(saved||{})};
+    const base=defaultVault();
+    if(!saved||typeof saved!=="object"||Array.isArray(saved))return base;
+    for(const key of ["money","level","xp","keys","defense","games","totalEarned"]){
+      if(Number.isSafeInteger(saved[key])&&saved[key]>=base[key])base[key]=saved[key];
+    }
+    base.treasures=Array.isArray(saved.treasures)?[...new Set(saved.treasures.filter(id=>treasureList.some(t=>t.id===id)))]:[];
+    base.appliedRewards=Object.create(null);
+    if(saved.appliedRewards&&typeof saved.appliedRewards==="object"&&!Array.isArray(saved.appliedRewards)){
+      for(const [key,value] of Object.entries(saved.appliedRewards))if(value===true)base.appliedRewards[key]=true;
+    }
+    return base;
   }catch(e){
     return defaultVault();
   }
@@ -765,13 +775,11 @@ window.upgradeVault=function(){
    ROOM UTILS
 ========================================================= */
 
-window.copyRoomCode=function(){
+window.copyRoomCode=async function(){
 
   if(!roomCode)return;
 
-  navigator.clipboard?.writeText(roomCode);
-
-  alert("방 코드가 복사되었습니다.");
+  try{await navigator.clipboard.writeText(roomCode);alert("방 코드가 복사되었습니다.");}catch{window.prompt("방 코드를 직접 복사하세요.",roomCode);}
 };
 
 
