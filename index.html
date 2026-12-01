@@ -40,7 +40,8 @@
       <details style="margin:12px auto;max-width:520px;text-align:left"><summary style="cursor:pointer;font-weight:800">📖 Vault 처음 시작하기</summary><p>공용 금고에서 게임을 시작하고 열쇠와 보물을 모으세요. 나의 금고에서는 모은 보물과 방어 상태를 확인할 수 있어요. XP를 모으면 금고를 성장시킬 수 있습니다.</p></details>
     </div>
 
-    <div class="grid">
+    <section class="card" aria-labelledby="logicTitle"><h2 id="logicTitle">🧩 금고 논리 퍼즐</h2><p>세 자리 숫자를 단서로 추론하세요. 숫자는 1~6이며 중복되지 않습니다. 기존 금고 점수와 무관한 오프라인 연습입니다.</p><p id="logicClues"></p><label for="logicGuess">정답</label> <input id="logicGuess" class="input" inputmode="numeric" maxlength="3" autocomplete="off"><div class="actions"><button class="btn btn-dark" id="logicCheck">확인</button><button class="btn btn-light" id="logicNext">다음 문제</button></div><p id="logicStatus" role="status"></p></section>
+<div class="grid">
 
       <div class="card big-vault">
         <div class="vault-icon">🔐</div>
@@ -417,7 +418,7 @@
 <style id="secol-share-style">#secol-share-link{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:8000;border:1px solid #aab3c4;border-radius:999px;padding:9px 13px;background:#fff;color:#172033;font:600 13px system-ui;box-shadow:0 2px 10px #0002;cursor:pointer}#secol-share-link:focus-visible{outline:3px solid #e87920;outline-offset:3px}#secol-share-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}</style>
 <button type="button" id="secol-share-link" aria-label="현재 프로젝트 링크 공유">🔗 공유</button><span id="secol-share-status" role="status" aria-live="polite"></span>
 <script>(function(){const b=document.getElementById('secol-share-link'),status=document.getElementById('secol-share-status');if(!b||!status)return;b.addEventListener('click',async()=>{const url=location.origin+location.pathname;try{if(navigator.share){await navigator.share({title:document.title,url});status.textContent='공유 메뉴를 열었습니다.';return}if(navigator.clipboard&&isSecureContext){await navigator.clipboard.writeText(url);status.textContent='프로젝트 주소가 복사되었습니다.';b.textContent='✓ 복사됨';setTimeout(()=>b.textContent='🔗 공유',2000);return}window.prompt('프로젝트 주소를 복사하세요',url);status.textContent='주소를 확인하세요.'}catch(e){if(e.name!=='AbortError'){window.prompt('프로젝트 주소를 복사하세요',url);status.textContent='주소를 확인하세요.'}}})})();</script>
-</body>
+<script>(()=>{const puzzles=[['241','첫 숫자는 2, 마지막 숫자는 1, 세 숫자의 합은 7.'],['635','첫 숫자는 마지막 숫자보다 1 크고, 가운데 숫자는 3, 합은 14.'],['416','가운데 숫자는 1, 마지막 숫자는 첫 숫자보다 2 크고, 합은 11.'],['352','마지막 숫자는 2, 가운데 숫자는 첫 숫자보다 2 크고, 합은 10.']];let i=0,solved=false;const $=id=>document.getElementById(id);function render(){solved=false;$('logicClues').textContent=(i+1)+' / '+puzzles.length+' · '+puzzles[i][1];$('logicGuess').value='';$('logicStatus').textContent='';$('logicCheck').disabled=false}function check(){if(solved)return;const v=$('logicGuess').value.trim();if(!/^[1-6]{3}$/.test(v)||new Set(v).size!==3){$('logicStatus').textContent='서로 다른 1~6 숫자 세 개를 입력하세요.';return}solved=v===puzzles[i][0];$('logicStatus').textContent=solved?'정답! 금고 퍼즐 해결.':'단서를 다시 확인해 보세요.';$('logicCheck').disabled=solved}$('logicCheck').onclick=check;$('logicNext').onclick=()=>{i=(i+1)%puzzles.length;render();$('logicGuess').focus()};$('logicGuess').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)check()});render()})();</script></body>
 </html>
 
 
