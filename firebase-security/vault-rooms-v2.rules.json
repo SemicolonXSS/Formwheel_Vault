@@ -1,0 +1,95 @@
+{
+  "vaultRoomsV2": {
+    ".read": false,
+    ".write": false,
+    "$code": {
+      ".read": "auth != null && $code.matches(/^[0-9]{4}$/) && !root.child('formwheelV2/bans').child(auth.uid).exists() && (!data.exists() || data.child('status').val() === 'lobby' || ((root.child('vaultRoomsV2').child($code).child('slots/s0/uid').val() === auth.uid) || (root.child('vaultRoomsV2').child($code).child('slots/s1/uid').val() === auth.uid) || (root.child('vaultRoomsV2').child($code).child('slots/s2/uid').val() === auth.uid) || (root.child('vaultRoomsV2').child($code).child('slots/s3/uid').val() === auth.uid) || (root.child('vaultRoomsV2').child($code).child('slots/s4/uid').val() === auth.uid) || (root.child('vaultRoomsV2').child($code).child('slots/s5/uid').val() === auth.uid)))",
+      ".write": "auth != null && $code.matches(/^[0-9]{4}$/) && !root.child('formwheelV2/bans').child(auth.uid).exists() && (!data.exists() && newData.exists() && newData.child('host').val() === auth.uid && newData.child('status').val() === 'lobby' && newData.child('slots/s0/uid').val() === auth.uid && !newData.child('slots/s0/exit').exists() && !newData.child('rounds').exists() && !newData.child('slots/s1').exists() && !newData.child('slots/s2').exists() && !newData.child('slots/s3').exists() && !newData.child('slots/s4').exists() && !newData.child('slots/s5').exists() || (data.exists() && !newData.exists() && data.child('host').val() === auth.uid && data.child('status').val() === 'lobby'))",
+      ".validate": "newData.hasChildren(['host','status','createdAt','slots'])",
+      "host": {
+        ".validate": "newData.isString()"
+      },
+      "createdAt": {
+        ".validate": "newData.isNumber() && newData.val() >= now - 60000 && newData.val() <= now + 60000 || data.exists() && newData.val() === data.val()"
+      },
+      "status": {
+        ".write": "auth != null && $code.matches(/^[0-9]{4}$/) && !root.child('formwheelV2/bans').child(auth.uid).exists() && root.child('vaultRoomsV2').child($code).child('host').val() === auth.uid && data.val() === 'lobby' && newData.val() === 'game' && (root.child('vaultRoomsV2').child($code).child('slots/s1').exists() || root.child('vaultRoomsV2').child($code).child('slots/s2').exists() || root.child('vaultRoomsV2').child($code).child('slots/s3').exists() || root.child('vaultRoomsV2').child($code).child('slots/s4').exists() || root.child('vaultRoomsV2').child($code).child('slots/s5').exists())",
+        ".validate": "newData.val() === 'lobby' || newData.val() === 'game'"
+      },
+      "slots": {
+        "$slot": {
+          ".write": "auth != null && $code.matches(/^[0-9]{4}$/) && !root.child('formwheelV2/bans').child(auth.uid).exists() && root.child('vaultRoomsV2').child($code).child('status').val() === 'lobby' && $slot !== 's0' && ($slot === 's0' || $slot === 's1' || $slot === 's2' || $slot === 's3' || $slot === 's4' || $slot === 's5') && ((!data.exists() && newData.exists() && newData.child('uid').val() === auth.uid && !newData.child('exit').exists() && root.child('vaultRoomsV2').child($code).child('slots/s0/uid').val() !== auth.uid && root.child('vaultRoomsV2').child($code).child('slots/s1/uid').val() !== auth.uid && root.child('vaultRoomsV2').child($code).child('slots/s2/uid').val() !== auth.uid && root.child('vaultRoomsV2').child($code).child('slots/s3/uid').val() !== auth.uid && root.child('vaultRoomsV2').child($code).child('slots/s4/uid').val() !== auth.uid && root.child('vaultRoomsV2').child($code).child('slots/s5/uid').val() !== auth.uid) || (data.child('uid').val() === auth.uid && !newData.exists()))",
+          ".validate": "($slot === 's0' || $slot === 's1' || $slot === 's2' || $slot === 's3' || $slot === 's4' || $slot === 's5') && newData.hasChildren(['uid','name'])",
+          "uid": {
+            ".validate": "newData.isString()"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 12"
+          },
+          "exit": {
+            ".write": "auth != null && $code.matches(/^[0-9]{4}$/) && !root.child('formwheelV2/bans').child(auth.uid).exists() && root.child('vaultRoomsV2').child($code).child('status').val() === 'game' && !data.exists() && newData.parent().child('uid').val() === auth.uid && newData.val() === 'escape'",
+            ".validate": "newData.val() === 'escape'"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "rounds": {
+        "$round": {
+          ".write": "auth != null && $code.matches(/^[0-9]{4}$/) && !root.child('formwheelV2/bans').child(auth.uid).exists() && root.child('vaultRoomsV2').child($code).child('status').val() === 'game' && ((root.child('vaultRoomsV2').child($code).child('slots/s0/uid').val() === auth.uid && !root.child('vaultRoomsV2').child($code).child('slots/s0/exit').exists()) || (root.child('vaultRoomsV2').child($code).child('slots/s1/uid').val() === auth.uid && !root.child('vaultRoomsV2').child($code).child('slots/s1/exit').exists()) || (root.child('vaultRoomsV2').child($code).child('slots/s2/uid').val() === auth.uid && !root.child('vaultRoomsV2').child($code).child('slots/s2/exit').exists()) || (root.child('vaultRoomsV2').child($code).child('slots/s3/uid').val() === auth.uid && !root.child('vaultRoomsV2').child($code).child('slots/s3/exit').exists()) || (root.child('vaultRoomsV2').child($code).child('slots/s4/uid').val() === auth.uid && !root.child('vaultRoomsV2').child($code).child('slots/s4/exit').exists()) || (root.child('vaultRoomsV2').child($code).child('slots/s5/uid').val() === auth.uid && !root.child('vaultRoomsV2').child($code).child('slots/s5/exit').exists())) && !data.exists() && newData.exists() && newData.child('number').isNumber() && $round === newData.child('number').val() + '' && (newData.child('number').val() === 1 || (root.child('vaultRoomsV2').child($code).child('rounds').child((newData.child('number').val() - 1) + '').child('vaults/v1/openedBy').exists() && root.child('vaultRoomsV2').child($code).child('rounds').child((newData.child('number').val() - 1) + '').child('vaults/v2/openedBy').exists() && root.child('vaultRoomsV2').child($code).child('rounds').child((newData.child('number').val() - 1) + '').child('vaults/v3/openedBy').exists() && root.child('vaultRoomsV2').child($code).child('rounds').child((newData.child('number').val() - 1) + '').child('vaults/v4/openedBy').exists() && root.child('vaultRoomsV2').child($code).child('rounds').child((newData.child('number').val() - 1) + '').child('vaults/v5/openedBy').exists() && root.child('vaultRoomsV2').child($code).child('rounds').child((newData.child('number').val() - 1) + '').child('vaults/v6/openedBy').exists())) && !newData.child('vaults/v1/openedBy').exists() && !newData.child('vaults/v1/receipt').exists() && !newData.child('vaults/v2/openedBy').exists() && !newData.child('vaults/v2/receipt').exists() && !newData.child('vaults/v3/openedBy').exists() && !newData.child('vaults/v3/receipt').exists() && !newData.child('vaults/v4/openedBy').exists() && !newData.child('vaults/v4/receipt').exists() && !newData.child('vaults/v5/openedBy').exists() && !newData.child('vaults/v5/receipt').exists() && !newData.child('vaults/v6/openedBy').exists() && !newData.child('vaults/v6/receipt').exists()",
+          ".validate": "newData.hasChildren(['number','vaults'])",
+          "number": {
+            ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 200"
+          },
+          "vaults": {
+            ".validate": "newData.hasChildren(['v1','v2','v3','v4','v5','v6'])",
+            "$vault": {
+              ".write": "auth != null && $code.matches(/^[0-9]{4}$/) && !root.child('formwheelV2/bans').child(auth.uid).exists() && root.child('vaultRoomsV2').child($code).child('status').val() === 'game' && ((root.child('vaultRoomsV2').child($code).child('slots/s0/uid').val() === auth.uid && !root.child('vaultRoomsV2').child($code).child('slots/s0/exit').exists()) || (root.child('vaultRoomsV2').child($code).child('slots/s1/uid').val() === auth.uid && !root.child('vaultRoomsV2').child($code).child('slots/s1/exit').exists()) || (root.child('vaultRoomsV2').child($code).child('slots/s2/uid').val() === auth.uid && !root.child('vaultRoomsV2').child($code).child('slots/s2/exit').exists()) || (root.child('vaultRoomsV2').child($code).child('slots/s3/uid').val() === auth.uid && !root.child('vaultRoomsV2').child($code).child('slots/s3/exit').exists()) || (root.child('vaultRoomsV2').child($code).child('slots/s4/uid').val() === auth.uid && !root.child('vaultRoomsV2').child($code).child('slots/s4/exit').exists()) || (root.child('vaultRoomsV2').child($code).child('slots/s5/uid').val() === auth.uid && !root.child('vaultRoomsV2').child($code).child('slots/s5/exit').exists())) && data.exists() && newData.exists() && !data.child('openedBy').exists() && newData.child('openedBy').val() === auth.uid && newData.child('id').val() === data.child('id').val() && newData.child('type').val() === data.child('type').val() && newData.child('value').val() === data.child('value').val() && newData.hasChild('receipt') && (((data.child('type').val() === 'coin' || data.child('type').val() === 'treasure') && newData.child('receipt/delta').val() === data.child('value').val()) || (data.child('type').val() === 'trap' && newData.child('receipt/delta').val() === 0 - data.child('value').val()) || (data.child('type').val() === 'double' && (newData.child('receipt/delta').val() === data.child('value').val() * 2 || newData.child('receipt/delta').val() === 0 - data.child('value').val())) || ((data.child('type').val() === 'key' || data.child('type').val() === 'shield') && newData.child('receipt/delta').val() === 0)) && ((data.child('type').val() === 'key' && newData.child('receipt/keys').val() === 1) || (data.child('type').val() !== 'key' && newData.child('receipt/keys').val() === 0)) && ((data.child('type').val() === 'shield' && newData.child('receipt/defense').val() === 1) || (data.child('type').val() !== 'shield' && newData.child('receipt/defense').val() === 0)) && ((data.child('type').val() === 'treasure' && (newData.child('receipt/treasure').val() === 'silver' || newData.child('receipt/treasure').val() === 'emerald' || newData.child('receipt/treasure').val() === 'sapphire' || newData.child('receipt/treasure').val() === 'crown' || newData.child('receipt/treasure').val() === 'crystal' || newData.child('receipt/treasure').val() === 'ring' || newData.child('receipt/treasure').val() === 'idol' || newData.child('receipt/treasure').val() === 'star')) || (data.child('type').val() !== 'treasure' && newData.child('receipt/treasure').val() === ''))",
+              ".validate": "($vault === 'v1' || $vault === 'v2' || $vault === 'v3' || $vault === 'v4' || $vault === 'v5' || $vault === 'v6') && newData.hasChildren(['id','type','value']) && $vault === 'v' + newData.child('id').val() && ((newData.child('type').val() === 'coin' && newData.child('value').val() >= 15 && newData.child('value').val() <= 55) || (newData.child('type').val() === 'trap' && newData.child('value').val() >= 15 && newData.child('value').val() <= 45) || (newData.child('type').val() === 'key' && newData.child('value').val() >= 0 && newData.child('value').val() <= 0) || (newData.child('type').val() === 'treasure' && newData.child('value').val() >= 25 && newData.child('value').val() <= 70) || (newData.child('type').val() === 'double' && newData.child('value').val() >= 30 && newData.child('value').val() <= 60) || (newData.child('type').val() === 'shield' && newData.child('value').val() >= 0 && newData.child('value').val() <= 0)) && (newData.child('openedBy').exists() === newData.child('receipt').exists())",
+              "id": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 6"
+              },
+              "type": {
+                ".validate": "newData.isString()"
+              },
+              "value": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0"
+              },
+              "openedBy": {
+                ".validate": "newData.isString()"
+              },
+              "receipt": {
+                ".validate": "newData.hasChildren(['delta','keys','defense','treasure'])",
+                "delta": {
+                  ".validate": "newData.isNumber() && newData.val() % 1 === 0"
+                },
+                "keys": {
+                  ".validate": "newData.val() === 0 || newData.val() === 1"
+                },
+                "defense": {
+                  ".validate": "newData.val() === 0 || newData.val() === 1"
+                },
+                "treasure": {
+                  ".validate": "newData.isString()"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "$other": {
+        ".validate": false
+      }
+    }
+  }
+}

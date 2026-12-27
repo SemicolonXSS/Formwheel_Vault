@@ -31,6 +31,18 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
+import {getAuth,onAuthStateChanged,signInAnonymously} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+const auth=getAuth(app);
+let signing;
+function authenticate(){
+ if(auth.currentUser)return Promise.resolve(auth.currentUser.uid);
+ if(!signing)signing=new Promise((resolve,reject)=>{const stop=onAuthStateChanged(auth,user=>{stop();if(user)resolve(user.uid);else signInAnonymously(auth).then(c=>resolve(c.user.uid),reject)},reject)}).finally(()=>{signing=null});
+ return signing;
+}
+const roomPath=code=>"vaultRoomsV2/"+code;
+const slots=Array.from({length:6},(_,i)=>"s"+i);
+const ownSlot=data=>slots.find(k=>data?.slots?.[k]?.uid===playerId);
+
 
 
 /* =========================================================
@@ -187,23 +199,8 @@ updateUI();
 
 let roomCode=null;
 
-/*
-  플레이어 ID는 sessionStorage에 저장합니다.
-  (탭마다 따로 저장되므로 같은 기기/브라우저에서 탭을 여러 개 열어도
-   각각 다른 플레이어로 인식됩니다. 새로고침해도 유지됩니다.)
-*/
-let playerId=null;
-try{
-  playerId=sessionStorage.getItem("formwheel_vault_player_id");
-}catch(e){}
-
-if(!playerId){
-  playerId="p_"+Math.random().toString(36).slice(2,10);
-  try{
-    sessionStorage.setItem("formwheel_vault_player_id",playerId);
-  }catch(e){}
-}
-
+// Authenticated UID, not an independently forgeable local player ID.
+let playerId=null,playerSlot=null,roomBusy=false,advancing=false;
 let playerName="";
 let isHost=false;
 let roomListener=null;
@@ -230,107 +227,66 @@ function randomCode(){
 }
 
 window.createRoom=async function(){
-
-  const name=
-    document.getElementById("hostName").value.trim();
-
-  if(!name){
-    alert("닉네임을 입력해주세요.");
-    return;
+ const name=document.getElementById("hostName").value.trim().slice(0,12);
+ if(!name||roomBusy){if(!name)alert("닉네임을 입력해주세요.");return;}
+ roomBusy=true;
+ try{
+  playerId=await authenticate();let made=false;
+  for(let attempt=0;attempt<20;attempt++){
+   const code=randomCode(),target=ref(db,roomPath(code));
+   try{
+    const result=await runTransaction(target,d=>d===null?{host:playerId,status:"lobby",createdAt:Date.now(),slots:{s0:{uid:playerId,name}}}:undefined,{applyLocally:false});
+    if(result.committed){roomCode=code;playerSlot="s0";playerName=name;isHost=true;made=true;break;}
+   }catch(e){if(!String(e.code||e.message).toLowerCase().includes("permission"))throw e;}
   }
-
-  playerName=name.slice(0,12);
-
-  let code=randomCode();
-
-  let roomRef=ref(db,"vaultRooms/"+code);
-
-  while((await get(roomRef)).exists()){
-    code=randomCode();
-    roomRef=ref(db,"vaultRooms/"+code);
-  }
-
-  roomCode=code;
-  isHost=true;
-
-  await set(roomRef,{
-    status:"lobby",
-    round:0,
-    host:playerId,
-    players:{
-      [playerId]:{
-        name:playerName,
-        score:0,
-        bank:0,
-        active:true
-      }
-    }
-  });
-
+  if(!made)throw Error("사용 가능한 방 코드가 없거나 Firebase 권한이 거절되었어요.");
   enterLobby();
+ }catch(e){alert("방 만들기 실패: "+e.message);}finally{roomBusy=false;}
 };
-
-
 window.joinRoom=async function(){
-
-  const name=
-    document.getElementById("joinName").value.trim();
-
-  const code=
-    document.getElementById("joinCode").value.trim();
-
-  if(!name){
-    alert("닉네임을 입력해주세요.");
-    return;
+ const name=document.getElementById("joinName").value.trim().slice(0,12),code=document.getElementById("joinCode").value.trim();
+ if(roomBusy)return;
+ if(!name||!/^\d{4}$/.test(code)){alert("닉네임과 4자리 방 코드를 입력해주세요.");return;}
+ roomBusy=true;
+ try{
+  playerId=await authenticate();const target=ref(db,roomPath(code)),snapshot=await get(target),data=snapshot.val();
+  if(!data)throw Error("존재하지 않는 방입니다.");
+  let slot=ownSlot(data);
+  if(!slot){
+   if(data.status!=="lobby")throw Error("이미 게임이 시작된 방입니다.");
+   for(const k of slots.slice(1)){
+    if(data.slots?.[k])continue;
+    try{const result=await runTransaction(ref(db,roomPath(code)+"/slots/"+k),v=>v===null?{uid:playerId,name}:undefined,{applyLocally:false});if(result.committed){slot=k;break;}}catch(e){const current=(await get(target)).val();if(ownSlot(current)){slot=ownSlot(current);break;}if(current?.status!=="lobby")throw e;}
+   }
+   if(!slot)throw Error("방이 가득 찼거나 참가 권한이 거절되었어요.");
   }
-
-  if(!/^\d{4}$/.test(code)){
-    alert("4자리 방 코드를 입력해주세요.");
-    return;
-  }
-
-  const roomRef=ref(db,"vaultRooms/"+code);
-  const snap=await get(roomRef);
-
-  if(!snap.exists()){
-    alert("존재하지 않는 방입니다.");
-    return;
-  }
-
-  const data=snap.val();
-
-  if(data.status!=="lobby"){
-    alert("이미 게임이 시작된 방입니다.");
-    return;
-  }
-
-  const players=data.players||{};
-  const count=Object.keys(players).length;
-
-  /* 이미 이 ID로 들어와 있는 경우(새로고침 등)는 인원 제한에서 제외 */
-  if(count>=6 && !players[playerId]){
-    alert("방이 가득 찼습니다.");
-    return;
-  }
-
-  playerName=name.slice(0,12);
-  roomCode=code;
-  isHost=(data.host===playerId);
-
-  await update(
-    ref(db,`vaultRooms/${code}/players/${playerId}`),
-    {
-      name:playerName,
-      score:0,
-      bank:0,
-      active:true
-    }
-  );
-
-  enterLobby();
+  roomCode=code;playerSlot=slot;playerName=data.slots?.[slot]?.name||name;isHost=data.host===playerId;enterLobby();
+ }catch(e){alert("방 참가 실패: "+e.message);}finally{roomBusy=false;}
 };
-
-
+function normalizeRoom(raw){
+ const players={};
+ for(const item of Object.values(raw.slots||{}))if(item?.uid)players[item.uid]={name:item.name,score:0,bank:0,active:!item.exit,exit:item.exit,rewards:{}};
+ const rounds=Object.values(raw.rounds||{}).filter(r=>Number.isInteger(r?.number)).sort((a,b)=>a.number-b.number);
+ for(const r of rounds)for(const v of Object.values(r.vaults||{})){
+  const player=players[v?.openedBy],reward=v?.receipt;
+  if(!player||!reward)continue;
+  const key=roomCode+":"+raw.createdAt+":"+r.number+":"+v.id;
+  player.score+=Number(reward.delta)||0;player.rewards[key]=reward;
+ }
+ for(const p of Object.values(players))if(p.exit==="escape")p.bank=Math.max(0,p.score);
+ const latest=rounds.at(-1);
+ return {...raw,players,round:latest?.number||0,vaults:latest?.vaults||{}};
+}
+async function ensureRound(data){
+ if(advancing||!roomCode||!data.players[playerId]?.active)return;
+ const values=Object.values(data.vaults||{}),next=data.round===0?1:values.length===6&&values.every(v=>v.openedBy)?data.round+1:0;
+ if(!next||next>200)return;
+ advancing=true;const code=roomCode;
+ try{
+  const vaults=Object.fromEntries(createVaults().map(v=>["v"+v.id,v]));
+  await runTransaction(ref(db,roomPath(code)+"/rounds/"+next),v=>v===null?{number:next,vaults}:undefined,{applyLocally:false});
+ }catch(e){console.warn("금고 라운드 생성 대기",e.code||e.message);}finally{advancing=false;}
+}
 function enterLobby(){
   try{sessionStorage.setItem("formwheel_vault_room",roomCode);}catch{}
 
@@ -344,7 +300,7 @@ function enterLobby(){
   if(roomListener) roomListener();
 
   roomListener=onValue(
-    ref(db,"vaultRooms/"+roomCode),
+    ref(db,roomPath(roomCode)),
     snap=>{
       if(!snap.exists()){
         alert("방이 종료되었습니다.");
@@ -353,8 +309,8 @@ function enterLobby(){
         return;
       }
 
-      const data=snap.val();
-
+      const data=normalizeRoom(snap.val());
+      playerSlot=ownSlot(data);
       /* 방장 정보는 로비에서도 바로 반영 */
       window.__vaultHost=data.host;
       isHost=(data.host===playerId);
@@ -363,6 +319,7 @@ function enterLobby(){
 
       if(data.status==="game"){
         loadGame(data);
+        void ensureRound(data);
       }
     }
   );
@@ -374,7 +331,7 @@ function stopListening(){
     roomListener=null;
   }
   roomCode=null;
-  isHost=false;
+  playerSlot=null;isHost=false;try{sessionStorage.removeItem("formwheel_vault_room");}catch{}
 }
 
 
@@ -439,33 +396,13 @@ function escapeHtml(s){
 ========================================================= */
 
 window.startGame=async function(){
-
-  if(!isHost)return;
-
-  const snap=
-    await get(ref(db,"vaultRooms/"+roomCode));
-
-  const data=snap.val();
-
-  const players=
-    Object.keys(data.players||{});
-
-  if(players.length<2){
-    alert("최소 2명이 필요합니다.");
-    return;
-  }
-
-  await update(
-    ref(db,"vaultRooms/"+roomCode),
-    {
-      status:"game",
-      round:1,
-      vaults:createVaults()
-    }
-  );
+ if(!isHost||!roomCode)return;
+ try{
+  const target=ref(db,roomPath(roomCode)),data=(await get(target)).val();
+  if(Object.keys(data?.slots||{}).length<2){alert("최소 2명이 필요합니다.");return;}
+  await set(ref(db,roomPath(roomCode)+"/status"),"game");
+ }catch(e){alert("게임 시작 실패: "+e.message);}
 };
-
-
 function createVaults(){
 
   return [
@@ -531,6 +468,16 @@ function loadGame(data){
     vault.keys+=reward.keys||0;vault.defense+=reward.defense||0;
     if(reward.treasure&&!vault.treasures.includes(reward.treasure))vault.treasures.push(reward.treasure);
     vault.appliedRewards[key]=true;receiptChanged=true;
+  }
+  if(me.exit==="escape"){
+    const id="exit:"+roomCode+":"+data.createdAt+":"+playerId;
+    if(!vault.appliedRewards[id]){
+      const score=Math.max(0,Number(me.score)||0);
+      vault.money+=score;vault.totalEarned+=score;vault.games++;vault.xp+=Math.max(10,score);
+      while(vault.xp>=vault.level*100){vault.xp-=vault.level*100;vault.level++;}
+      vault.appliedRewards[id]=true;receiptChanged=true;
+    }
+    if(receiptChanged)saveVault();gameState.active=false;stopListening();showScreen("homeScreen");return;
   }
   if(receiptChanged)saveVault();
   gameState.score=Number(me.score||0);
@@ -646,31 +593,27 @@ function vaultHint(type){
 let opening=false;
 
 window.openPublicVault=async function(id){
- if(!roomCode||!gameState.active||opening)return;opening=true;
- const expectedRound=gameState.round,receiptId=crypto.randomUUID(),treasure=treasureList[Math.floor(Math.random()*treasureList.length)],lucky=Math.random()<.5,newVaults=createVaults();
+ if(!roomCode||!gameState.active||opening||gameState.round<1)return;opening=true;
+ const expectedRound=gameState.round,code=roomCode,treasure=treasureList[Math.floor(Math.random()*treasureList.length)],lucky=Math.random()<.5;
  try{
-  const result=await runTransaction(ref(db,`vaultRooms/${roomCode}`),data=>{
-   const me=data?.players?.[playerId];if(!me||!me.active||data.status!=="game"||Number(data.round)!==expectedRound)return;
-   const arr=Array.isArray(data.vaults)?data.vaults.filter(Boolean):Object.values(data.vaults||{});
-   const target=arr.find(v=>Number(v.id)===Number(id));if(!target||target.openedBy)return;
-   target.openedBy=playerId;let delta=0,keys=0,defense=0,found="";
-   if(target.type==="coin"||target.type==="treasure")delta=Number(target.value)||0;
-   if(target.type==="trap")delta=-(Number(target.value)||0);
-   if(target.type==="double")delta=(Number(target.value)||0)*(lucky?2:-1);
-   if(target.type==="key")keys=1;if(target.type==="shield")defense=1;if(target.type==="treasure")found=treasure.id;
-   me.score=(Number(me.score)||0)+delta;me.rewards=me.rewards||{};
-   me.rewards[receiptId]={round:expectedRound,vaultId:Number(id),delta,keys,defense,treasure:found};
-   if(arr.every(v=>v.openedBy)){data.vaults=newVaults;data.round=expectedRound+1;}else data.vaults=arr;
-   return data;
+  const target=ref(db,roomPath(code)+"/rounds/"+expectedRound+"/vaults/v"+Number(id));
+  const result=await runTransaction(target,v=>{
+    if(v===null)return null;if(v.openedBy)return;
+    let delta=0,keys=0,defense=0,found="";
+    if(v.type==="coin"||v.type==="treasure")delta=Number(v.value)||0;
+    if(v.type==="trap")delta=-(Number(v.value)||0);
+    if(v.type==="double")delta=(Number(v.value)||0)*(lucky?2:-1);
+    if(v.type==="key")keys=1;if(v.type==="shield")defense=1;if(v.type==="treasure")found=treasure.id;
+    return {...v,openedBy:playerId,receipt:{delta,keys,defense,treasure:found}};
   },{applyLocally:false});
   if(!result.committed)return;
-  const data=result.snapshot.val(),reward=data.players[playerId].rewards[receiptId];loadGame(data);
-  showEvent("🔐","금고 개방",`${reward.delta>=0?"+":""}${reward.delta} 포인트${reward.keys?" · 열쇠 +1":""}${reward.defense?" · 방어막 +1":""}${reward.treasure?" · 보물 발견":""}${data.round>expectedRound?" · 새 라운드 금고가 생성되었습니다.":""}`);
+  const reward=result.snapshot.val().receipt;
+  showEvent("🔐","금고 개방",`${reward.delta>=0?"+":""}${reward.delta} 포인트${reward.keys?" · 열쇠 +1":""}${reward.defense?" · 방어막 +1":""}${reward.treasure?" · 보물 발견":""}`);
  }catch(e){console.error(e);alert("금고 저장에 실패했습니다. 다시 연결하면 확정된 보상을 복구합니다.");}finally{opening=false;}
 };
 async function restoreVaultRoom(){
  let code;try{code=sessionStorage.getItem("formwheel_vault_room");}catch{}if(!code)return;
- try{const snap=await get(ref(db,"vaultRooms/"+code));const data=snap.val();if(!data?.players?.[playerId])return;roomCode=code;playerName=data.players[playerId].name;isHost=data.host===playerId;enterLobby();}catch{console.warn("금고 방 복구 실패");}
+ try{playerId=await authenticate();const data=(await get(ref(db,roomPath(code)))).val(),slot=ownSlot(data);if(!slot)return;roomCode=code;playerSlot=slot;playerName=data.slots[slot].name;isHost=data.host===playerId;enterLobby();}catch{console.warn("금고 방 복구 실패");}
 }
 restoreVaultRoom();
 
@@ -696,56 +639,14 @@ window.closeEvent=function(){
 ========================================================= */
 
 window.escapeGame=async function(){
-
-  if(!roomCode || !gameState.active)return;
-
-  const score=Math.max(0,gameState.score);
-
-  vault.money+=score;
-  vault.totalEarned+=score;
-  vault.games++;
-
-  vault.xp+=Math.max(10,score);
-
-  while(vault.xp>=vault.level*100){
-    vault.xp-=vault.level*100;
-    vault.level++;
-  }
-
-  saveVault();
-
-  const code=roomCode;
-
-  /* 탈출하면 방 구독을 끊어서 홈 화면에서 게임 화면으로 끌려가지 않게 함 */
-  gameState.active=false;
-  stopListening();
-
-  try{
-    await update(
-      ref(db,`vaultRooms/${code}/players/${playerId}`),
-      {
-        score:0,
-        bank:score,
-        active:false
-      }
-    );
-  }catch(e){
-    console.error(e);
-  }
-
-  showEvent(
-    "🚪",
-    "탈출 성공",
-    `${score} 포인트를 나의 금고에 보관했습니다!`
-  );
-
-  setTimeout(()=>{
-    closeEvent();
-    showScreen("homeScreen");
-  },1200);
+ if(!roomCode||!playerSlot||!gameState.active||opening)return;opening=true;
+ const code=roomCode,slot=playerSlot;
+ try{
+  await set(ref(db,roomPath(code)+"/slots/"+slot+"/exit"),"escape");
+  // The listener reconciles the confirmed append-only receipts and bank once.
+  if(roomCode===code){const data=(await get(ref(db,roomPath(code)))).val();if(data)loadGame(normalizeRoom(data));}
+ }catch(e){alert("탈출 저장 실패: "+e.message);}finally{opening=false;}
 };
-
-
 /* =========================================================
    UPGRADE
 ========================================================= */
@@ -784,26 +685,15 @@ window.copyRoomCode=async function(){
 
 
 window.leaveRoom=async function(){
-
-  const code=roomCode;
-
-  /* 먼저 구독을 끊어야 방이 삭제될 때 "방이 종료되었습니다" 알림이 안 뜸 */
-  stopListening();
-
-  if(code){
-    try{
-      await remove(
-        ref(db,
-          `vaultRooms/${code}/players/${playerId}`
-        )
-      );
-    }catch(e){}
-  }
-
-  showScreen("roomScreen");
+ const code=roomCode,slot=playerSlot;
+ if(!code||!slot)return;
+ try{
+  // The host may close the lobby; a guest may remove only their own seat.
+  if(isHost)await remove(ref(db,roomPath(code)));
+  else await remove(ref(db,roomPath(code)+"/slots/"+slot));
+  stopListening();showScreen("roomScreen");
+ }catch(e){alert("방 나가기 실패: "+e.message);}
 };
-
-
 /* =========================================================
    CONFIRM
 ========================================================= */

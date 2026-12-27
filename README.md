@@ -54,3 +54,6 @@ node scripts/check-syntax.cjs
 - [개발 현황](https://semicolonxss.github.io/Formwheel_Check/) · [피드백](https://semicolonxss.github.io/Formwheel/feedback.html)
 
 프로젝트별 기능과 로그인·동기화 지원 범위는 다를 수 있습니다. 오류를 제보할 때는 재현 단계와 기기·브라우저 정보를 남겨 주세요. 비밀번호와 인증 토큰은 공유하지 마세요.
+
+### Multiplayer room protocol v2
+New rooms use Firebase Anonymous Authentication and fixed UID-owned seats at `vaultRoomsV2/<code>`. Do not overwrite the legacy `vaultRooms` data or Rules. The separate Rules fragment `firebase-security/vault-rooms-v2.rules.json` must be merged into the complete reviewed production Rules. A room member can atomically claim an unopened individual vault only once. Each claim carries a bounded immutable receipt, and completed rounds remain append-only; a new round can only be created after all six vaults have opened. Player scores and local reward recovery are derived from those receipts. A confirmed escape closes the player's seat and banks once using a persistent local receipt key. The new protocol caps rooms at 200 rounds, has a six-player limit and code-known authenticated lobby reads; project-local randomness is not cryptographically fair. Existing personal local saves and the legacy room path are preserved. Production warning remains until the Rules are actually deployed and verified.
