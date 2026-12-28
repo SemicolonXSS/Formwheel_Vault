@@ -311,6 +311,10 @@ function enterLobby(){
 
       const data=normalizeRoom(snap.val());
       playerSlot=ownSlot(data);
+      if(!playerSlot){
+        alert("이 방의 참가 정보가 삭제되었습니다. 다시 참가해주세요.");
+        stopListening();showScreen("roomScreen");return;
+      }
       /* 방장 정보는 로비에서도 바로 반영 */
       window.__vaultHost=data.host;
       isHost=(data.host===playerId);
@@ -321,6 +325,9 @@ function enterLobby(){
         loadGame(data);
         void ensureRound(data);
       }
+    },error=>{
+      console.error(error);
+      alert("방 동기화에 실패했습니다. 새로고침 후 다시 시도해주세요.");
     }
   );
 }
@@ -613,7 +620,7 @@ window.openPublicVault=async function(id){
 };
 async function restoreVaultRoom(){
  let code;try{code=sessionStorage.getItem("formwheel_vault_room");}catch{}if(!code)return;
- try{playerId=await authenticate();const data=(await get(ref(db,roomPath(code)))).val(),slot=ownSlot(data);if(!slot)return;roomCode=code;playerSlot=slot;playerName=data.slots[slot].name;isHost=data.host===playerId;enterLobby();}catch{console.warn("금고 방 복구 실패");}
+ try{playerId=await authenticate();const data=(await get(ref(db,roomPath(code)))).val(),slot=ownSlot(data);if(!slot){try{sessionStorage.removeItem("formwheel_vault_room");}catch{}return;}roomCode=code;playerSlot=slot;playerName=data.slots[slot].name;isHost=data.host===playerId;enterLobby();}catch{console.warn("금고 방 복구 실패");}
 }
 restoreVaultRoom();
 
